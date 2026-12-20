@@ -200,6 +200,38 @@ class MySqlDbshellCommandTestCase(SimpleTestCase):
             (["mysql", "somedbname", "--help"], None),
         )
 
+    def test_command(self):
+        client = DatabaseClient(
+            connection=mock.Mock(
+                settings_dict={
+                    "NAME": "somedbname",
+                    "USER": "someuser",
+                    "PASSWORD": "somepassword",
+                    "HOST": "somehost",
+                    "PORT": 444,
+                    "OPTIONS": {},
+                }
+            )
+        )
+        with mock.patch("subprocess.run") as mocked_run:
+            client.runshell_command([], "SELECT 1")
+        mocked_run.assert_called_once_with(
+            [
+                "mysql",
+                "--user=someuser",
+                "--host=somehost",
+                "--port=444",
+                "somedbname",
+                "-e",
+                "SELECT 1",
+            ],
+            env=mock.ANY,
+            check=True,
+        )
+        self.assertEqual(
+            mocked_run.call_args.kwargs["env"]["MYSQL_PWD"], "somepassword"
+        )
+
     def test_crash_password_does_not_leak(self):
         # The password doesn't leak in an exception that results from a client
         # crash.

@@ -287,6 +287,11 @@ Management Commands
   configurable by the new :attr:`.BaseCommand.requires_settings` attribute
   (default ``True``). In previous versions, such errors were always suppressed.
 
+* The :cli:`dbshell` command now supports a :option:`--command
+  <dbshell --command>` option (short form ``-c``) to run a statement with the
+  database client and exit, without opening an interactive shell. The option
+  works with PostgreSQL, MySQL/MariaDB, SQLite, and Oracle.
+
 Migrations
 ~~~~~~~~~~
 
@@ -417,7 +422,11 @@ Database backend API
 This section describes changes that may be needed in third-party database
 backends.
 
-* ...
+* ``DatabaseClient.runshell_command()`` is added for the new
+  :option:`dbshell --command <dbshell --command>` option. Third-party backends
+  that want to support this option must implement ``runshell_command()``.
+  Backends that do not implement it keep working with interactive ``dbshell``
+  and raise a clear error if ``--command`` is used.
 
 :mod:`django.contrib.admin`
 ---------------------------

@@ -28,3 +28,11 @@ class SimpleDatabaseClientTests(SimpleTestCase):
                     ):
                         self.client.runshell(None)
                     run.assert_called_once_with([], env=None, check=True)
+
+    def test_runshell_command_not_supported(self):
+        msg = (
+            "The %s database backend does not support the --command option."
+            % connection.display_name
+        )
+        with self.assertRaisesMessage(NotImplementedError, msg):
+            self.client.runshell_command([], "SELECT 1")

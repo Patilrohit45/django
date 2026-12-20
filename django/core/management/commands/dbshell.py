@@ -22,13 +22,26 @@ class Command(BaseCommand):
                 '"default" database.'
             ),
         )
+        parser.add_argument(
+            "-c",
+            "--command",
+            help=(
+                "Instead of opening an interactive shell, run a command with the "
+                "database client and exit."
+            ),
+        )
         parameters = parser.add_argument_group("parameters")
         parameters.add_argument("parameters", nargs="*")
 
     def handle(self, **options):
         connection = connections[options["database"]]
         try:
-            connection.client.runshell(options["parameters"])
+            if options["command"] is None:
+                connection.client.runshell(options["parameters"])
+            else:
+                self._runshell_command(
+                    connection, options["parameters"], options["command"]
+                )
         except FileNotFoundError:
             # Note that we're assuming the FileNotFoundError relates to the
             # command missing. It could be raised for some other reason, in
@@ -47,3 +60,16 @@ class Command(BaseCommand):
                 ),
                 returncode=e.returncode,
             )
+
+    def _runshell_command(self, connection, parameters, command):
+        runshell_command = getattr(connection.client, "runshell_command", None)
+        unsupported = (
+            "The %s database backend does not support the --command option."
+            % connection.display_name
+        )
+        if runshell_command is None:
+            raise CommandError(unsupported)
+        try:
+            runshell_command(parameters, command)
+        except NotImplementedError:
+            raise CommandError(unsupported)

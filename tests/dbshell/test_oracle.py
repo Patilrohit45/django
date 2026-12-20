@@ -5,6 +5,28 @@ from django.db.backends.oracle.client import DatabaseClient
 from django.test import SimpleTestCase
 
 
+class OracleDbshellCommandTestCase(SimpleTestCase):
+    def test_command(self):
+        client = DatabaseClient(
+            connection=mock.Mock(settings_dict={"NAME": "dsn", "USER": "user"})
+        )
+        with (
+            mock.patch.object(
+                DatabaseClient, "connect_string", return_value='user/"pwd"@dsn'
+            ),
+            mock.patch("shutil.which", return_value="/usr/bin/rlwrap"),
+            mock.patch("subprocess.run") as mocked_run,
+        ):
+            client.runshell_command([], "SELECT 1 FROM DUAL")
+        mocked_run.assert_called_once_with(
+            ["sqlplus", "-L", 'user/"pwd"@dsn'],
+            env=None,
+            check=True,
+            input="SELECT 1 FROM DUAL;\nEXIT;\n",
+            text=True,
+        )
+
+
 @skipUnless(connection.vendor == "oracle", "Requires oracledb to be installed")
 class OracleDbshellTests(SimpleTestCase):
     def settings_to_cmd_args_env(self, settings_dict, parameters=None, rlwrap=False):

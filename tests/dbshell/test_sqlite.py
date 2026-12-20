@@ -26,6 +26,16 @@ class SqliteDbshellCommandTestCase(SimpleTestCase):
             (["sqlite3", "test.db.sqlite3", "-help"], None),
         )
 
+    def test_command(self):
+        client = DatabaseClient(
+            connection=mock.Mock(settings_dict={"NAME": "test.db.sqlite3"})
+        )
+        with mock.patch("subprocess.run") as mocked_run:
+            client.runshell_command([], "SELECT 1")
+        mocked_run.assert_called_once_with(
+            ["sqlite3", "test.db.sqlite3", "SELECT 1"], env=None, check=True
+        )
+
     @skipUnless(connection.vendor == "sqlite", "SQLite test")
     def test_non_zero_exit_status_when_path_to_db_is_path(self):
         sqlite_with_path = {

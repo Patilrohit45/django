@@ -61,6 +61,9 @@ class DatabaseClient(BaseDatabaseClient):
         args.extend(parameters)
         return args, env
 
+    def runshell_command(self, parameters, command):
+        self.runshell([*parameters, "-e", command])
+
     def runshell(self, parameters):
         sigint_handler = signal.getsignal(signal.SIGINT)
         try:

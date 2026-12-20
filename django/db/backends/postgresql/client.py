@@ -53,6 +53,9 @@ class DatabaseClient(BaseDatabaseClient):
             env["PGPASSFILE"] = str(passfile)
         return args, (env or None)
 
+    def runshell_command(self, parameters, command):
+        self.runshell(["-c", command, *parameters])
+
     def runshell(self, parameters):
         sigint_handler = signal.getsignal(signal.SIGINT)
         try:

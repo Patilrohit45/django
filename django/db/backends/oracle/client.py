@@ -25,3 +25,15 @@ class DatabaseClient(BaseDatabaseClient):
             args = [wrapper_path, *args]
         args.extend(parameters)
         return args, None
+
+    def runshell_command(self, parameters, command):
+        args, env = self.settings_to_cmd_args_env(
+            self.connection.settings_dict, parameters
+        )
+        # rlwrap is only useful for an interactive shell.
+        if args[0] != self.executable_name:
+            args = args[1:]
+        statement = command.strip()
+        if statement and not statement.endswith((";", "/")):
+            statement += ";"
+        self._run_shell(args, env, stdin=f"{statement}\nEXIT;\n")

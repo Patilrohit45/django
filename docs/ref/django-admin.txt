@@ -275,6 +275,18 @@ program manually.
 
 Specifies the database onto which to open a shell. Defaults to ``default``.
 
+.. cli-option:: --command COMMAND, -c COMMAND
+
+.. versionadded:: 6.2
+
+Instead of opening an interactive shell, runs ``COMMAND`` with the database
+client and exits. The same option works with PostgreSQL, MySQL/MariaDB,
+SQLite, and Oracle:
+
+.. console::
+
+    $ django dbshell --command "SELECT 1"
+
 .. cli-option:: -- ARGUMENTS
 
 Any arguments following a ``--`` divider will be passed on to the underlying

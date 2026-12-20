@@ -27,5 +27,26 @@ class BaseDatabaseClient:
         args, env = self.settings_to_cmd_args_env(
             self.connection.settings_dict, parameters
         )
+        self._run_shell(args, env)
+
+    def runshell_command(self, parameters, command):
+        """
+        Run a single command with the database client and exit.
+
+        Subclasses that can support ``dbshell --command`` must override this
+        method. The default implementation reports that the option is
+        unsupported so third-party backends keep working for interactive
+        ``dbshell`` use.
+        """
+        raise NotImplementedError(
+            "The %s database backend does not support the --command option."
+            % self.connection.display_name
+        )
+
+    def _run_shell(self, args, env, stdin=None):
         env = {**os.environ, **env} if env else None
-        subprocess.run(args, env=env, check=True)
+        kwargs = {"env": env, "check": True}
+        if stdin is not None:
+            kwargs["input"] = stdin
+            kwargs["text"] = True
+        subprocess.run(args, **kwargs)
