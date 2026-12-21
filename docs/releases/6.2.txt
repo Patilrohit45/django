@@ -287,6 +287,10 @@ Management Commands
   configurable by the new :attr:`.BaseCommand.requires_settings` attribute
   (default ``True``). In previous versions, such errors were always suppressed.
 
+* The :cli:`showmigrations` command now supports a
+  :option:`--unapplied <showmigrations --unapplied>` option to display only
+  migrations that have not been applied.
+
 Migrations
 ~~~~~~~~~~
 

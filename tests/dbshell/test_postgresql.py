@@ -158,6 +158,41 @@ class PostgreSqlDbshellCommandTestCase(SimpleTestCase):
             (["psql", "--help", "dbname"], None),
         )
 
+    def test_command(self):
+        client = DatabaseClient(
+            connection=mock.Mock(
+                settings_dict={
+                    "NAME": "dbname",
+                    "USER": "someuser",
+                    "PASSWORD": "somepassword",
+                    "HOST": "somehost",
+                    "PORT": "444",
+                    "OPTIONS": {},
+                }
+            )
+        )
+        with mock.patch("subprocess.run") as mocked_run:
+            client.runshell_command([], "SELECT 1")
+        mocked_run.assert_called_once_with(
+            [
+                "psql",
+                "-U",
+                "someuser",
+                "-h",
+                "somehost",
+                "-p",
+                "444",
+                "-c",
+                "SELECT 1",
+                "dbname",
+            ],
+            env=mock.ANY,
+            check=True,
+        )
+        self.assertEqual(
+            mocked_run.call_args.kwargs["env"]["PGPASSWORD"], "somepassword"
+        )
+
     @skipUnless(connection.vendor == "postgresql", "Requires a PostgreSQL connection")
     def test_sigint_handler(self):
         """SIGINT is ignored in Python and passed to psql to abort queries."""

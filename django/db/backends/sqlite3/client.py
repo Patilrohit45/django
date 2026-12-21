@@ -8,3 +8,7 @@ class DatabaseClient(BaseDatabaseClient):
     def settings_to_cmd_args_env(cls, settings_dict, parameters):
         args = [cls.executable_name, settings_dict["NAME"], *parameters]
         return args, None
+
+    def runshell_command(self, parameters, command):
+        # sqlite3 runs a positional SQL argument and then exits.
+        self.runshell([*parameters, command])

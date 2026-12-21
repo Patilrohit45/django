@@ -1240,6 +1240,18 @@ of 2 and above, all dependencies of a migration will also be shown.
 ``app_label``\s arguments limit the output, however, dependencies of provided
 apps may also be included.
 
+.. cli-option:: --unapplied
+
+.. versionadded:: 6.2
+
+Shows only migrations that have not been applied. Works with both ``--list``
+and ``--plan``. In the list view, apps with no pending migrations are omitted.
+
+A squashed migration that is only partly applied (shown as ``[-]``) still
+counts as pending and is included.
+
+If nothing is pending, a short message is printed instead of empty output.
+
 .. cli-option:: --database DATABASE
 
 Specifies the database to examine. Defaults to ``default``.
