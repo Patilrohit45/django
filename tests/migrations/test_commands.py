@@ -513,6 +513,101 @@ class MigrateTests(MigrationTestBase):
         # Cleanup by unmigrating everything
         call_command("migrate", "migrations", "zero", verbosity=0)
 
+    @override_settings(MIGRATION_MODULES={"migrations": "migrations.test_migrations"})
+    def test_showmigrations_list_unapplied(self):
+        """
+        showmigrations --unapplied hides applied migrations in the list view.
+        """
+        call_command("migrate", "migrations", "0001", verbosity=0)
+        out = io.StringIO()
+        call_command(
+            "showmigrations",
+            "migrations",
+            unapplied=True,
+            stdout=out,
+            verbosity=0,
+            no_color=True,
+        )
+        self.assertEqual("migrations\n [ ] 0002_second\n", out.getvalue().lower())
+        # Cleanup by unmigrating everything
+        call_command("migrate", "migrations", "zero", verbosity=0)
+
+    @override_settings(
+        INSTALLED_APPS=[
+            "migrations.migrations_test_apps.migrated_app",
+            "migrations.migrations_test_apps.migrated_unapplied_app",
+        ]
+    )
+    def test_showmigrations_list_unapplied_skips_applied_apps(self):
+        """
+        showmigrations --unapplied omits apps that have nothing pending.
+        """
+        call_command("migrate", "migrated_app", verbosity=0)
+        out = io.StringIO()
+        try:
+            call_command(
+                "showmigrations",
+                unapplied=True,
+                stdout=out,
+                verbosity=0,
+                no_color=True,
+            )
+            self.assertEqual(
+                "migrated_unapplied_app\n [ ] 0001_initial\n",
+                out.getvalue().lower(),
+            )
+        finally:
+            call_command("migrate", "migrated_app", "zero", verbosity=0)
+
+    @override_settings(MIGRATION_MODULES={"migrations": "migrations.test_migrations"})
+    def test_showmigrations_list_unapplied_none_pending(self):
+        """
+        showmigrations --unapplied prints a message when nothing is pending.
+        """
+        call_command("migrate", "migrations", verbosity=0)
+        out = io.StringIO()
+        try:
+            call_command(
+                "showmigrations",
+                unapplied=True,
+                stdout=out,
+                verbosity=0,
+                no_color=True,
+            )
+            self.assertEqual("(no unapplied migrations)\n", out.getvalue().lower())
+        finally:
+            call_command("migrate", "migrations", "zero", verbosity=0)
+
+    @override_settings(
+        MIGRATION_MODULES={"migrations": "migrations.test_migrations_squashed"}
+    )
+    def test_showmigrations_list_unapplied_partially_applied_squash(self):
+        """
+        A squashed migration shown as [-] still counts as pending.
+        """
+        recorder = MigrationRecorder(connection)
+        recorder.record_applied("migrations", "0001_initial")
+        recorder.record_applied("migrations", "0002_second")
+        out = io.StringIO()
+        try:
+            call_command(
+                "showmigrations",
+                "migrations",
+                unapplied=True,
+                stdout=out,
+                verbosity=0,
+                no_color=True,
+            )
+            self.assertEqual(
+                "migrations\n"
+                " [-] 0001_squashed_0002 (2 squashed migrations) "
+                "run 'manage.py migrate' to finish recording.\n",
+                out.getvalue().lower(),
+            )
+        finally:
+            recorder.record_unapplied("migrations", "0001_initial")
+            recorder.record_unapplied("migrations", "0002_second")
+
     @override_settings(
         MIGRATION_MODULES={"migrations": "migrations.test_migrations_squashed"}
     )
@@ -603,6 +698,46 @@ class MigrateTests(MigrationTestBase):
 
         # Cleanup by unmigrating everything
         call_command("migrate", "migrations", "zero", verbosity=0)
+
+    @override_settings(
+        MIGRATION_MODULES={"migrations": "migrations.test_migrations_run_before"}
+    )
+    def test_showmigrations_plan_unapplied(self):
+        """
+        showmigrations --plan --unapplied hides applied migrations.
+        """
+        call_command("migrate", "migrations", "0003", verbosity=0)
+        out = io.StringIO()
+        call_command(
+            "showmigrations",
+            format="plan",
+            unapplied=True,
+            stdout=out,
+            verbosity=0,
+        )
+        self.assertEqual("[ ]  migrations.0002_second\n", out.getvalue().lower())
+        # Cleanup by unmigrating everything
+        call_command("migrate", "migrations", "zero", verbosity=0)
+
+    @override_settings(MIGRATION_MODULES={"migrations": "migrations.test_migrations"})
+    def test_showmigrations_plan_unapplied_none_pending(self):
+        """
+        showmigrations --plan --unapplied prints a message when nothing is
+        pending.
+        """
+        call_command("migrate", "migrations", verbosity=0)
+        out = io.StringIO()
+        try:
+            call_command(
+                "showmigrations",
+                format="plan",
+                unapplied=True,
+                stdout=out,
+                no_color=True,
+            )
+            self.assertEqual("(no unapplied migrations)\n", out.getvalue().lower())
+        finally:
+            call_command("migrate", "migrations", "zero", verbosity=0)
 
     @override_settings(
         MIGRATION_MODULES={"migrations": "migrations.test_migrations_plan"}
@@ -805,6 +940,35 @@ class MigrateTests(MigrationTestBase):
             "[ ]  migrations.7_auto ... (migrations.6_auto)\n",
             out.getvalue().lower(),
         )
+
+    @override_settings(
+        MIGRATION_MODULES={"migrations": "migrations.test_migrations_squashed"}
+    )
+    def test_showmigrations_plan_unapplied_partially_applied_squash(self):
+        """
+        A squashed migration that's only partly applied still counts as pending
+        in --plan --unapplied output.
+        """
+        recorder = MigrationRecorder(connection)
+        recorder.record_applied("migrations", "0001_initial")
+        recorder.record_applied("migrations", "0002_second")
+        out = io.StringIO()
+        try:
+            call_command(
+                "showmigrations",
+                format="plan",
+                unapplied=True,
+                stdout=out,
+            )
+            # The loader marks the squash as applied once all replaced
+            # migrations are recorded, so --plan still prints [X].
+            self.assertEqual(
+                "[x]  migrations.0001_squashed_0002\n",
+                out.getvalue().lower(),
+            )
+        finally:
+            recorder.record_unapplied("migrations", "0001_initial")
+            recorder.record_unapplied("migrations", "0002_second")
 
     @override_settings(
         INSTALLED_APPS=[

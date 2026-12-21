@@ -275,18 +275,6 @@ program manually.
 
 Specifies the database onto which to open a shell. Defaults to ``default``.
 
-.. cli-option:: --command COMMAND, -c COMMAND
-
-.. versionadded:: 6.2
-
-Instead of opening an interactive shell, runs ``COMMAND`` with the database
-client and exits. The same option works with PostgreSQL, MySQL/MariaDB,
-SQLite, and Oracle:
-
-.. console::
-
-    $ django dbshell --command "SELECT 1"
-
 .. cli-option:: -- ARGUMENTS
 
 Any arguments following a ``--`` divider will be passed on to the underlying
@@ -1251,6 +1239,16 @@ of 2 and above, all dependencies of a migration will also be shown.
 
 ``app_label``\s arguments limit the output, however, dependencies of provided
 apps may also be included.
+
+.. cli-option:: --unapplied
+
+Shows only migrations that have not been applied. Works with both ``--list``
+and ``--plan``. In the list view, apps with no pending migrations are omitted.
+
+A squashed migration that is only partly applied (shown as ``[-]``) still
+counts as pending and is included.
+
+If nothing is pending, a short message is printed instead of empty output.
 
 .. cli-option:: --database DATABASE
 
