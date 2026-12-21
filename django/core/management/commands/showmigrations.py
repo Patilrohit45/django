@@ -66,12 +66,12 @@ class Command(BaseCommand):
         # Get the database we're operating from
         db = options["database"]
         connection = connections[db]
-        only_unapplied = options["unapplied"]
+        unapplied = options["unapplied"]
 
         if options["format"] == "plan":
-            return self.show_plan(connection, options["app_label"], only_unapplied)
+            return self.show_plan(connection, options["app_label"], unapplied)
         else:
-            return self.show_list(connection, options["app_label"], only_unapplied)
+            return self.show_list(connection, options["app_label"], unapplied)
 
     def _validate_app_names(self, loader, app_names):
         has_bad_names = False
@@ -84,7 +84,7 @@ class Command(BaseCommand):
         if has_bad_names:
             sys.exit(2)
 
-    def show_list(self, connection, app_names=None, only_unapplied=False):
+    def show_list(self, connection, app_names=None, unapplied=False):
         """
         Show a list of all migrations on the system, or only those of
         some named apps.
@@ -100,14 +100,15 @@ class Command(BaseCommand):
         # Otherwise, show all apps in alphabetic order
         else:
             app_names = sorted(loader.migrated_apps)
-        any_output = False
+        any_unapplied = False
         # For each app, print its migrations in order from oldest (roots) to
         # newest (leaves).
         for app_name in app_names:
-            if not only_unapplied:
-                self.stdout.write(app_name, self.style.MIGRATE_LABEL)
             shown = set()
-            app_lines = []
+            header_shown = False
+            if not unapplied:
+                self.stdout.write(app_name, self.style.MIGRATE_LABEL)
+                header_shown = True
             for node in graph.leaf_nodes(app_name):
                 for plan_node in graph.forwards_plan(node):
                     if plan_node not in shown and plan_node[0] == app_name:
@@ -120,8 +121,10 @@ class Command(BaseCommand):
                         applied_migration = loader.applied_migrations.get(plan_node)
                         # Mark it as applied/unapplied
                         if applied_migration:
+                            # A squash recorded as [-] is only partly applied
+                            # and still counts as pending.
                             if plan_node in recorded_migrations:
-                                if only_unapplied:
+                                if unapplied:
                                     shown.add(plan_node)
                                     continue
                                 output = " [X] %s" % title
@@ -137,28 +140,25 @@ class Command(BaseCommand):
                                         "%Y-%m-%d %H:%M:%S"
                                     )
                                 )
-                            app_lines.append(output)
+                            if not header_shown:
+                                self.stdout.write(app_name, self.style.MIGRATE_LABEL)
+                                header_shown = True
+                            self.stdout.write(output)
+                            any_unapplied = True
                         else:
-                            app_lines.append(" [ ] %s" % title)
+                            if not header_shown:
+                                self.stdout.write(app_name, self.style.MIGRATE_LABEL)
+                                header_shown = True
+                            self.stdout.write(" [ ] %s" % title)
+                            any_unapplied = True
                         shown.add(plan_node)
-            if only_unapplied:
-                # Skip apps with nothing pending.
-                if not app_lines:
-                    continue
-                self.stdout.write(app_name, self.style.MIGRATE_LABEL)
-                for line in app_lines:
-                    self.stdout.write(line)
-                any_output = True
-            else:
-                for line in app_lines:
-                    self.stdout.write(line)
-                # If we didn't print anything, then a small message
-                if not shown:
-                    self.stdout.write(" (no migrations)", self.style.ERROR)
-        if only_unapplied and not any_output:
+            # If we didn't print anything, then a small message
+            if not unapplied and not shown:
+                self.stdout.write(" (no migrations)", self.style.ERROR)
+        if unapplied and not any_unapplied:
             self.stdout.write("(no unapplied migrations)", self.style.ERROR)
 
-    def show_plan(self, connection, app_names=None, only_unapplied=False):
+    def show_plan(self, connection, app_names=None, unapplied=False):
         """
         Show all known migrations (or only those of the specified app_names)
         in the order they will be applied.
@@ -167,7 +167,7 @@ class Command(BaseCommand):
         loader = MigrationLoader(connection)
         graph = loader.graph
         recorded_migrations = (
-            MigrationRecorder(connection).applied_migrations() if only_unapplied else {}
+            MigrationRecorder(connection).applied_migrations() if unapplied else None
         )
         if app_names:
             self._validate_app_names(loader, app_names)
@@ -194,15 +194,11 @@ class Command(BaseCommand):
                 return " ... (%s)" % ", ".join(out)
             return ""
 
-        any_output = False
+        any_unapplied = False
         for node in plan:
-            # A squashed migration that's only partly applied is in
-            # loader.applied_migrations but not recorded, and still counts as
-            # pending.
-            if only_unapplied and (
-                node.key in loader.applied_migrations
-                and node.key in recorded_migrations
-            ):
+            # Skip fully recorded migrations. A squash that's only partly
+            # applied is missing from the recorder and still counts as pending.
+            if unapplied and node.key in recorded_migrations:
                 continue
             deps = ""
             if self.verbosity >= 2:
@@ -211,9 +207,9 @@ class Command(BaseCommand):
                 self.stdout.write("[X]  %s.%s%s" % (node.key[0], node.key[1], deps))
             else:
                 self.stdout.write("[ ]  %s.%s%s" % (node.key[0], node.key[1], deps))
-            any_output = True
-        if only_unapplied:
-            if not any_output:
+            any_unapplied = True
+        if unapplied:
+            if not any_unapplied:
                 self.stdout.write("(no unapplied migrations)", self.style.ERROR)
         elif not plan:
             self.stdout.write("(no migrations)", self.style.ERROR)

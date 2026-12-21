@@ -1242,6 +1242,8 @@ apps may also be included.
 
 .. cli-option:: --unapplied
 
+.. versionadded:: 6.2
+
 Shows only migrations that have not been applied. Works with both ``--list``
 and ``--plan``. In the list view, apps with no pending migrations are omitted.
 
